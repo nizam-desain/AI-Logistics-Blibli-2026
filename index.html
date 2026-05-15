@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Blibli AI Logistics Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f4f8; margin: 0; }
+        .header { background: #0095DA; color: white; padding: 20px; text-align: center; }
+        .container { display: flex; flex-wrap: wrap; justify-content: center; padding: 20px; gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 12px; width: 350px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); border-top: 5px solid #0095DA; }
+        .card h2 { color: #0095DA; font-size: 18px; }
+        .btn { background: #F89C1E; color: white; border: none; padding: 10px; width: 100%; border-radius: 5px; cursor: pointer; font-weight: bold; margin-bottom: 15px; }
+        .res { background: #1e293b; color: #10b981; padding: 15px; border-radius: 8px; font-size: 14px; min-height: 80px; }
+        .status-tag { padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+        .late { background: #ef4444; color: white; }
+        .safe { background: #10b981; color: white; }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>🚀 Blibli AI Logistics - Agentic Center</h1>
+    <p>Integrasi Otak 1 (Prediksi), Otak 2 (Visual), & Otak 3 (Karbon)</p>
+</div>
+
+<div class="container">
+    <div class="card">
+        <h2>⏱️ Prediksi SLA</h2>
+        <button class="btn" onclick="runAI('/api/cek-prediksi', 'res1', formatDelay)">Analisis Keterlambatan</button>
+        <div id="res1" class="res">Menunggu perintah...</div>
+    </div>
+
+    <div class="card">
+        <h2>👁️ AI Visual (CCTV)</h2>
+        <button class="btn" onclick="runAI('/api/cek-visi', 'res2', formatVisi)">Scan Area Loading</button>
+        <div id="res2" class="res">Menunggu perintah...</div>
+    </div>
+
+    <div class="card">
+        <h2>🍃 Optimisasi GLEC v3</h2>
+        <button class="btn" onclick="runAI('/api/optimasi-rute', 'res3', formatRute)">Cari Rute Optimal</button>
+        <div id="res3" class="res">Menunggu perintah...</div>
+    </div>
+</div>
+
+<script>
+    function runAI(url, targetId, formatter) {
+        document.getElementById(targetId).innerHTML = "Memproses...";
+        fetch(url).then(r => r.json()).then(data => {
+            document.getElementById(targetId).innerHTML = formatter(data);
+        });
+    }
+
+    function formatDelay(d) {
+        let icon = d.status === "TERLAMBAT" ? "🚨" : "✅";
+        let css = d.status === "TERLAMBAT" ? "late" : "safe";
+        return `${icon} STATUS: <span class="status-tag ${css}">${d.status}</span><br><br>💡 Pesan: ${d.pesan}`;
+    }
+
+    function formatVisi(d) {
+        return `🔍 Deteksi: ${d.objek_terdeteksi}<br>📊 Kepadatan: ${d.kepadatan}<br>📍 Status: ${d.status_area}`;
+    }
+
+    function formatRute(d) {
+        return `🛣️ Rute: <b>${d.rute}</b><br>⏱️ Waktu: ${d.waktu}<br>🍃 Emisi: <span style="color:#10b981">${d.emisi}</span><br>🎯 Skor: ${d.skor}`;
+    }
+</script>
+</body>
+</html>
