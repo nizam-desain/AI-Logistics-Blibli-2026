@@ -2,66 +2,249 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Blibli AI Logistics Dashboard</title>
+    <title>Blibli Logistics Control Tower</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f4f8; margin: 0; }
-        .header { background: #0095DA; color: white; padding: 20px; text-align: center; }
-        .container { display: flex; flex-wrap: wrap; justify-content: center; padding: 20px; gap: 20px; }
-        .card { background: white; padding: 20px; border-radius: 12px; width: 350px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); border-top: 5px solid #0095DA; }
-        .card h2 { color: #0095DA; font-size: 18px; }
-        .btn { background: #F89C1E; color: white; border: none; padding: 10px; width: 100%; border-radius: 5px; cursor: pointer; font-weight: bold; margin-bottom: 15px; }
-        .res { background: #1e293b; color: #10b981; padding: 15px; border-radius: 8px; font-size: 14px; min-height: 80px; }
-        .status-tag { padding: 4px 8px; border-radius: 4px; font-weight: bold; }
-        .late { background: #ef4444; color: white; }
-        .safe { background: #10b981; color: white; }
+        /* TEMA CORPORATE ENTERPRISE */
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc; color: #0f172a; overflow: hidden; }
+
+        /* HEADER SENSE OF SCALE */
+        .scale-badge { background: #0f172a; color: #deff9a; padding: 5px 15px; border-radius: 20px; font-size: 11px; font-weight: bold; margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #334155; }
+        .pulse { width: 10px; height: 10px; background: #10b981; border-radius: 50%; box-shadow: 0 0 10px #10b981; animation: blink 1.5s infinite; }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+
+        /* VIEW SWITCHER (SPA) */
+        #view-map { display: flex; height: 100vh; width: 100%; }
+        #view-dashboard { display: none; height: 100vh; width: 100%; overflow-y: auto; padding: 30px; box-sizing: border-box; background-color: #f8fafc; }
+
+        /* SIDEBAR & MAP */
+        #map-container { width: 65%; height: 100%; position: relative; border-right: 2px solid #e2e8f0; }
+        #map { width: 100%; height: 100%; }
+        #sidebar { width: 35%; height: 100%; padding: 20px; box-sizing: border-box; background-color: #ffffff; display: flex; flex-direction: column; box-shadow: -5px 0 20px rgba(0,0,0,0.03); z-index: 10; }
+        .header { border-bottom: 2px solid #f1f5f9; padding-bottom: 15px; margin-bottom: 15px; }
+        .header h2 { margin: 0; font-size: 20px; color: #0284c7; font-weight: 700; }
+        .btn-dashboard { background-color: #0284c7; color: white; padding: 8px 15px; border-radius: 4px; font-size: 13px; font-weight: bold; border: none; cursor: pointer; transition: 0.2s; }
+        .btn-dashboard:hover { background-color: #0369a1; }
+
+        /* LOG CARDS */
+        #alert-log { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; padding-right: 5px; }
+        #alert-log::-webkit-scrollbar { width: 6px; }
+        #alert-log::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .alert-card { background: white; border: 1px solid #e2e8f0; border-left: 5px solid #10b981; padding: 15px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02); }
+        .alert-card.danger { border-left-color: #ef4444; background: #fff5f5; }
+        .ai-action { margin-top: 10px; color: #b45309; font-weight: 700; font-style: italic; font-size: 12.5px; border-top: 1px dashed #e2e8f0; padding-top: 8px; }
+
+        /* CCTV MODAL */
+        #cctv-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; justify-content: center; align-items: center; backdrop-filter: blur(8px); }
+        .cctv-content { background: #1e293b; border: 2px solid #0284c7; border-radius: 12px; padding: 25px; width: 800px; position: relative; color: white; text-align: left; }
+        .cctv-screen { width: 100%; border-radius: 8px; border: 2px solid #334155; position: relative; overflow: hidden; background: #000; }
+        .cctv-screen img { width: 100%; display: block; opacity: 0.8; }
+        .yolo-box { position: absolute; border: 2px solid #ef4444; color: #ef4444; font-family: monospace; font-size: 10px; font-weight: bold; padding: 2px; background: rgba(239, 68, 68, 0.1); }
+        .yolo-label { position: absolute; top: 15px; left: 15px; background: #ef4444; color: white; padding: 4px 10px; font-family: monospace; font-size: 12px; font-weight: bold; border-radius: 4px; z-index: 10; }
+        .cctv-close { position: absolute; top: -15px; right: -15px; background: #ef4444; color: white; border: none; width: 35px; height: 35px; border-radius: 50%; cursor: pointer; font-weight: bold; font-size: 18px; }
+
+        /* BUTTONS */
+        .btn-cctv { background: #1e293b; color: #deff9a; border: none; padding: 6px 12px; border-radius: 4px; font-size: 11px; font-weight: bold; cursor: pointer; margin-right: 5px; border: 1px solid #deff9a; transition: 0.2s;}
+        .btn-cctv:hover { background: #334155; }
+        .btn-approve { background: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-size: 11px; font-weight: bold; cursor: pointer; }
+        .btn-approve:hover { background: #059669; }
+
+        /* DASHBOARD STYLES */
+        .dash-header-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; }
+        .dash-header-title h1 { margin: 0; color: #0284c7; font-size: 28px; }
+        .dash-header-title p { margin: 5px 0 0; color: #64748b; font-weight: 500; }
+        .btn-back { background-color: #0f172a; color: white; padding: 10px 20px; border: none; border-radius: 6px; font-weight: bold; font-size: 14px; cursor: pointer; transition: 0.3s; }
+        .btn-back:hover { background-color: #334155; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 30px; }
+        .kpi-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); border-top: 4px solid #0284c7; }
+        .kpi-card.green { border-top-color: #10b981; }
+        .kpi-card h3 { margin: 0; font-size: 13px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+        .kpi-card .value { font-size: 28px; font-weight: bold; color: #0f172a; margin-top: 10px; }
+        .kpi-card .sub-value { font-size: 12px; color: #10b981; font-weight: bold; margin-top: 5px; }
+        .chart-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+        .chart-container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        .chart-container h3 { margin-top: 0; color: #334155; font-size: 16px; margin-bottom: 20px;}
     </style>
 </head>
 <body>
-<div class="header">
-    <h1>🚀 Blibli AI Logistics - Agentic Center</h1>
-    <p>Integrasi Otak 1 (Prediksi), Otak 2 (Visual), & Otak 3 (Karbon)</p>
-</div>
 
-<div class="container">
-    <div class="card">
-        <h2>⏱️ Prediksi SLA</h2>
-        <button class="btn" onclick="runAI('/api/cek-prediksi', 'res1', formatDelay)">Analisis Keterlambatan</button>
-        <div id="res1" class="res">Menunggu perintah...</div>
-    </div>
-
-    <div class="card">
-        <h2>👁️ AI Visual (CCTV)</h2>
-        <button class="btn" onclick="runAI('/api/cek-visi', 'res2', formatVisi)">Scan Area Loading</button>
-        <div id="res2" class="res">Menunggu perintah...</div>
-    </div>
-
-    <div class="card">
-        <h2>🍃 Optimisasi GLEC v3</h2>
-        <button class="btn" onclick="runAI('/api/optimasi-rute', 'res3', formatRute)">Cari Rute Optimal</button>
-        <div id="res3" class="res">Menunggu perintah...</div>
+<div id="view-map">
+    <div id="map-container"><div id="map"></div></div>
+    <div id="sidebar">
+        <div class="header">
+            <h2>🚀 Agentic Control Center</h2>
+            <p>Framework Prediksi Real-Time & Optimisasi Karbon</p>
+            <div class="scale-badge"><div class="pulse"></div> 🟢 12,450 Pengiriman Aktif | 42 Logistik Hub</div>
+            <div style="margin-top:15px;">
+                <button onclick="switchView('dashboard')" class="btn-dashboard">📊 Dashboard Eksekutif</button>
+            </div>
+        </div>
+        <div id="alert-log"></div>
     </div>
 </div>
 
+<div id="view-dashboard">
+    <div class="dash-header-container">
+        <div class="dash-header-title">
+            <h1>📊 Executive ESG & ROI Analytics</h1>
+            <p>Ringkasan Kinerja AI Control Tower & Dampak Keberlanjutan Karbon (GLEC v3)</p>
+        </div>
+        <button onclick="switchView('map')" class="btn-back">⬅ Kembali ke Live Map</button>
+    </div>
+    <div class="kpi-grid">
+        <div class="kpi-card"><h3>Total Pengiriman (YTD)</h3><div class="value" id="kpi-fleet">Loading...</div><div class="sub-value">↑ 12% vs Bulan Lalu</div></div>
+        <div class="kpi-card"><h3>SLA Compliance Rate</h3><div class="value" id="kpi-sla">Loading...</div><div class="sub-value">Target: > 92%</div></div>
+        <div class="kpi-card green"><h3>Total Emisi Dihindari</h3><div class="value" id="kpi-carbon">Loading...</div><div class="sub-value">♻️ Setara 150 Pohon Ditanam</div></div>
+        <div class="kpi-card green"><h3>Intervensi AI Sukses</h3><div class="value" id="kpi-ai">Loading...</div><div class="sub-value">Reroute Otomatis Berhasil</div></div>
+    </div>
+    <div class="chart-grid">
+        <div class="chart-container"><h3>📉 Perbandingan Emisi Karbon Mingguan (kg CO2e)</h3><canvas id="carbonChart" height="100"></canvas></div>
+        <div class="chart-container"><h3>🔍 Distribusi Faktor Risiko SLA (AI Root Cause)</h3><canvas id="riskChart" height="200"></canvas></div>
+    </div>
+</div>
+
+<div id="cctv-modal">
+    <div class="cctv-content">
+        <button class="cctv-close" onclick="closeCCTV()">×</button>
+        <h3 style="margin:0 0 15px 0; color:#deff9a;">👁️ Live Hub Vision Agent - YOLOv8 Analysis</h3>
+        <div class="cctv-screen">
+            <div class="yolo-label">⚠️ KEPADATAN TINGGI DETEKSI: 94.2%</div>
+            <div class="yolo-box" style="top: 20%; left: 15%; width: 20%; height: 30%;">TRUCK 0.98</div>
+            <div class="yolo-box" style="top: 50%; left: 40%; width: 15%; height: 25%;">TRUCK 0.95</div>
+            <div class="yolo-box" style="top: 30%; left: 70%; width: 10%; height: 15%;">HUMAN 0.88</div>
+            <img src="https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80" alt="CCTV Hub Analysis">
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 15px; font-family: monospace; font-size: 12px; color: #94a3b8;">
+            <span>📡 Camera: HUB-WEST-04 (EXIT GATE)</span>
+            <span>⏱️ Frame: 124,902 | Agent: Vision-Agent-X1</span>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
 <script>
-    function runAI(url, targetId, formatter) {
-        document.getElementById(targetId).innerHTML = "Memproses...";
-        fetch(url).then(r => r.json()).then(data => {
-            document.getElementById(targetId).innerHTML = formatter(data);
+    // 1. MODAL LOGIC
+    function openCCTV() { document.getElementById('cctv-modal').style.display = 'flex'; }
+    function closeCCTV() { document.getElementById('cctv-modal').style.display = 'none'; }
+
+    // 2. NAVIGATION LOGIC (SPA)
+    let carbonChartInstance = null;
+    let riskChartInstance = null;
+
+    function switchView(viewName) {
+        if (viewName === 'dashboard') {
+            document.getElementById('view-map').style.display = 'none';
+            document.getElementById('view-dashboard').style.display = 'block';
+            loadDashboardData();
+        } else {
+            document.getElementById('view-dashboard').style.display = 'none';
+            document.getElementById('view-map').style.display = 'flex';
+            setTimeout(() => { map.invalidateSize(); }, 100);
+        }
+    }
+
+    // 3. LEAFLET SETUP
+    var map = L.map('map').setView([-6.2500, 106.9000], 12);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    var markers = [];
+
+    // Fungsi Bikin Ikon Truk
+    function createTruckIcon(status) {
+        var color = status === "DANGER" ? "#ef4444" : "#10b981";
+        var shadow = status === "DANGER" ? "0px 0px 15px rgba(239, 68, 68, 0.8)" : "0px 0px 10px rgba(16, 185, 129, 0.5)";
+        return L.divIcon({
+            className: 'custom-truck',
+            html: `<div style="font-size: 18px; background: white; border: 3px solid ${color}; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; box-shadow: ${shadow};">🚚</div>`,
+            iconSize: [36, 36],
+            iconAnchor: [18, 18]
         });
     }
 
-    function formatDelay(d) {
-        let icon = d.status === "TERLAMBAT" ? "🚨" : "✅";
-        let css = d.status === "TERLAMBAT" ? "late" : "safe";
-        return `${icon} STATUS: <span class="status-tag ${css}">${d.status}</span><br><br>💡 Pesan: ${d.pesan}`;
-    }
+    // 4. SOCKET LOGIC (Dengerin data dari server)
+    const socket = io('http://localhost:5000');
 
-    function formatVisi(d) {
-        return `🔍 Deteksi: ${d.objek_terdeteksi}<br>📊 Kepadatan: ${d.kepadatan}<br>📍 Status: ${d.status_area}`;
-    }
+    socket.on('live_truck_event', function(data) {
+        // Pasang Marker Truk di Peta
+        var truckMarker = L.marker([data.lat, data.lng], { icon: createTruckIcon(data.status) })
+            .addTo(map).bindPopup(`<b>${data.truck_id}</b><br>Status: ${data.status}`);
 
-    function formatRute(d) {
-        return `🛣️ Rute: <b>${d.rute}</b><br>⏱️ Waktu: ${d.waktu}<br>🍃 Emisi: <span style="color:#10b981">${d.emisi}</span><br>🎯 Skor: ${d.skor}`;
+        markers.push(truckMarker);
+        if(markers.length > 20) { map.removeLayer(markers.shift()); }
+
+        // Komponen Warna & Detail UI
+        var cssClass = data.status === "DANGER" ? "alert-card danger" : "alert-card";
+        var warnaKepadatan = data.status === "DANGER" ? "#b91c1c" : "#15803d";
+        var bgDetail = data.status === "DANGER" ? "#fee2e2" : "#f1f5f9";
+        var borderDetail = data.status === "DANGER" ? "#fca5a5" : "#cbd5e1";
+
+        // Render Tombol HANYA kalau statusnya DANGER
+        var actionButtonsHTML = "";
+        if (data.status === "DANGER") {
+            actionButtonsHTML = `
+                    <div style="margin-top:10px; display: flex; gap: 8px;">
+                        <button class="btn-cctv" onclick="openCCTV()">👁️ VIEW CCTV</button>
+                        <button class="btn-approve" onclick="alert('✅ Rute alternatif disetujui. Instruksi API dikirim ke driver ${data.truck_id}.')">✅ APPROVE REROUTE</button>
+                    </div>`;
+        }
+
+        // Build Log HTML
+        var newLog = `
+                <div class="${cssClass}">
+                    <strong>🚚 ${data.truck_id} - <span style="color: ${data.status === 'DANGER' ? '#ef4444' : '#10b981'}">${data.status}</span></strong>
+                    <div style="margin-top: 8px; font-size: 12px; color: #334155; line-height: 1.6;">
+                        <div style="margin-bottom: 5px;">⏱️ <b>SLA Prediction Engine:</b> ${data.sla_info}</div>
+                        <div style="margin-bottom: 6px; padding: 8px; background-color: ${bgDetail}; border: 1px dashed ${borderDetail}; border-radius: 4px; color: #0f172a; font-weight: 500;">
+                            🔍 <b>SHAP Root-Cause Analysis:</b> ${data.prediksi_detail}
+                        </div>
+                        <div style="margin-bottom: 4px;">👁️ <b>Vision Agent (CCTV Hub):</b> ${data.cctv_info} | Kepadatan: <span style="color:${warnaKepadatan}; font-weight: bold;">${data.kepadatan}</span></div>
+                        <div style="margin-bottom: 4px;">🍃 <b>Carbon Agent (GLEC v3):</b> Rute: ${data.glec_rute} | Durasi: ${data.glec_waktu} | Jejak Karbon: <b>${data.glec_emisi}</b></div>
+                    </div>
+                    <div class="ai-action">💡 Decision Engine: ${data.ai_action}</div>
+                    ${actionButtonsHTML}
+                </div>`;
+
+        document.getElementById('alert-log').insertAdjacentHTML('afterbegin', newLog);
+    });
+
+    // 5. DASHBOARD FETCH LOGIC (Biar grafiknya jalan)
+    function loadDashboardData() {
+        fetch('http://localhost:5000/api/kpi')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('kpi-fleet').innerText = data.kpi_summary.total_fleet.toLocaleString();
+                document.getElementById('kpi-sla').innerText = data.kpi_summary.sla_compliance + "%";
+                document.getElementById('kpi-carbon').innerText = data.kpi_summary.carbon_saved_kg.toLocaleString() + " kg";
+                document.getElementById('kpi-ai').innerText = data.kpi_summary.ai_interventions;
+
+                if(carbonChartInstance) carbonChartInstance.destroy();
+                if(riskChartInstance) riskChartInstance.destroy();
+
+                carbonChartInstance = new Chart(document.getElementById('carbonChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: data.chart_carbon.labels,
+                        datasets: [
+                            { label: 'Emisi Standar (Tanpa AI)', data: data.chart_carbon.standard_co2, backgroundColor: '#94a3b8' },
+                            { label: 'Emisi Teroptimasi (Dengan AI)', data: data.chart_carbon.ai_optimized_co2, backgroundColor: '#10b981' }
+                        ]
+                    },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+                });
+
+                riskChartInstance = new Chart(document.getElementById('riskChart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: data.chart_risk_factors.labels,
+                        datasets: [{ data: data.chart_risk_factors.data, backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6', '#cbd5e1'] }]
+                    },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+                });
+            }).catch(error => console.error('Error:', error));
     }
 </script>
 </body>
